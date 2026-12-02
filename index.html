@@ -4636,6 +4636,11 @@ function dnlFeedback(msg, ok) {
 
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbyBekXyNy5LxVr8nZ0mDoS0w0Tfh5XDyYQJHg4mpRVL7H2YcV6f69jRbn5GsfHRmdTRoQ/exec';
 
+// Escapa texto que viene del servidor antes de meterlo en innerHTML (texto, atributos entre comillas)
+const _escHtml = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+// Solo deja pasar enlaces http(s); evita javascript: en un href
+const _urlHttp = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+
 // Bind login button y Enter en password — sin onclick en HTML
 document.addEventListener('DOMContentLoaded', function() {
   const btnLogin = document.getElementById('btn-login');
@@ -5261,15 +5266,15 @@ function cargarMural() {
         <div class="mural-post-header">
           <div class="post-avatar">${(p.docenteNombre||p.docente||'??').split(',').map(x=>x.trim()[0]).join('').substring(0,2).toUpperCase()}</div>
           <div class="post-meta">
-            <div class="post-author">${p.docenteNombre||p.docente||'Docente'}</div>
-            <div class="post-info">${p.materia||''} · ${p.curso||''}</div>
+            <div class="post-author">${_escHtml(p.docenteNombre||p.docente||'Docente')}</div>
+            <div class="post-info">${_escHtml(p.materia||'')} · ${_escHtml(p.curso||'')}</div>
           </div>
-          <span class="post-badge ${tipoClass[p.tipo]||''}">${p.tipo||''}</span>
+          <span class="post-badge ${tipoClass[p.tipo]||''}">${_escHtml(p.tipo||'')}</span>
         </div>
-        <div class="post-content">${p.descripcion||''}</div>
+        <div class="post-content">${_escHtml(p.descripcion||'')}</div>
         <div class="post-footer">
           ${p.fechaEvento ? `<span class="post-footer-chip">📅 ${p.fechaEvento}</span>` : ''}
-          <span class="post-footer-chip">📌 ${p.curso||'General'}</span>
+          <span class="post-footer-chip">📌 ${_escHtml(p.curso||'General')}</span>
           ${canDeletePost(p) ? `<button class="btn btn-sm btn-danger" style="margin-left:auto;background:rgba(26,158,92,.15);border:1px solid rgba(26,158,92,.3);color:#1a9e5c;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px" onclick="eliminarPost('${p.id}','')">🗑️</button>` : ''}
         </div>
       </div>`).join('');
@@ -5292,15 +5297,15 @@ function filtrarMural(curso, el) {
         <div class="mural-post-header">
           <div class="post-avatar">${(p.docenteNombre||p.docente||'??').split(',').map(x=>x.trim()[0]).join('').substring(0,2).toUpperCase()}</div>
           <div class="post-meta">
-            <div class="post-author">${p.docenteNombre||p.docente||'Docente'}</div>
-            <div class="post-info">${p.materia||''} · ${p.curso||''}</div>
+            <div class="post-author">${_escHtml(p.docenteNombre||p.docente||'Docente')}</div>
+            <div class="post-info">${_escHtml(p.materia||'')} · ${_escHtml(p.curso||'')}</div>
           </div>
-          <span class="post-badge ${tipoClass[p.tipo]||''}">${p.tipo||''}</span>
+          <span class="post-badge ${tipoClass[p.tipo]||''}">${_escHtml(p.tipo||'')}</span>
         </div>
-        <div class="post-content">${p.descripcion||''}</div>
+        <div class="post-content">${_escHtml(p.descripcion||'')}</div>
         <div class="post-footer">
           ${p.fechaEvento ? `<span class="post-footer-chip">📅 ${p.fechaEvento}</span>` : ''}
-          <span class="post-footer-chip">📌 ${p.curso||'General'}</span>
+          <span class="post-footer-chip">📌 ${_escHtml(p.curso||'General')}</span>
           ${canDeletePost(p) ? `<button class="btn btn-sm btn-danger" style="margin-left:auto;background:rgba(26,158,92,.15);border:1px solid rgba(26,158,92,.3);color:#1a9e5c;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px" onclick="eliminarPost('${p.id}','')">🗑️</button>` : ''}
         </div>
       </div>`).join('');
@@ -7055,7 +7060,7 @@ function subirArchivo() {
       redirect: 'follow',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
-        accion: 'subirArchivo',
+        accion: 'subirArchivo', sesion: currentToken,
         contenido: base64, nombre: file.name, mime: file.type,
         docenteUsuario: currentUser, docenteNombre: nombreDisplay,
         curso, materia, descripcion: desc, destinatariosLegajos
@@ -11707,19 +11712,19 @@ function cargarComunicados() {
       const leido   = comunicadosLeidos.includes(c.id);
       const fecha   = c.fecha ? new Date(c.fecha).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'numeric'}) : '';
       const adjunto = c.archivoUrl
-        ? `<a href="${c.archivoUrl}" target="_blank" class="com-adjunto">📎 ${c.archivoNombre || 'Ver adjunto'}</a>`
+        ? `<a href="${c.archivoUrl}" target="_blank" class="com-adjunto">📎 ${_escHtml(c.archivoNombre || 'Ver adjunto')}</a>`
         : '';
       const dest = c.destinatarios
-        ? `<span class="com-dest-badge ${destClass[c.destinatarios]||'alumnos'}">${destLabel[c.destinatarios]||c.destinatarios}${c.curso ? ' — ' + c.curso : ''}</span>`
+        ? `<span class="com-dest-badge ${destClass[c.destinatarios]||'alumnos'}">${_escHtml(destLabel[c.destinatarios]||c.destinatarios)}${c.curso ? ' — ' + _escHtml(c.curso) : ''}</span>`
         : '';
       const dot  = !leido ? `<span class="com-unread-dot"></span>` : '';
 
       return `<div class="com-card ${leido?'':'unread'}" onclick="marcarLeido('${c.id}',this)">
-        <div class="com-titulo">${dot} ${c.titulo}</div>
-        <div class="com-cuerpo">${c.cuerpo.replace(/\n/g,'<br>')}</div>
+        <div class="com-titulo">${dot} ${_escHtml(c.titulo)}</div>
+        <div class="com-cuerpo">${_escHtml(c.cuerpo).replace(/\n/g,'<br>')}</div>
         ${adjunto}
         <div class="com-meta">
-          <span>👤 ${c.autor}</span>
+          <span>👤 ${_escHtml(c.autor)}</span>
           <span>📅 ${fecha}</span>
           ${dest}
           ${c.autorUsuario === currentUser || ['Director/a','Vicedirector/a','Secretario/a'].includes(document.getElementById('sidebar-role').textContent)
@@ -13573,13 +13578,13 @@ function renderMensajes(mensajes, scrollBottom) {
         return '';
       } catch(e) { return ''; }
     })();
-    const linkHTML = m.link ? `<a href="${m.link}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px 10px;background:rgba(255,255,255,.15);border-radius:8px;color:inherit;text-decoration:none;font-size:11px"><span>🔗</span><span style="text-decoration:underline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px">${m.link_nombre||m.link}</span></a>` : '';
+    const linkHTML = m.link ? `<a href="${_escHtml(_urlHttp(m.link))}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px 10px;background:rgba(255,255,255,.15);border-radius:8px;color:inherit;text-decoration:none;font-size:11px"><span>🔗</span><span style="text-decoration:underline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px">${_escHtml(m.link_nombre||m.link)}</span></a>` : '';
 
     return `${separador}
     <div style="display:flex;flex-direction:column;align-items:${esMio?'flex-end':'flex-start'};gap:2px">
-      ${!esMio ? `<span style="font-size:10px;color:var(--color-text-tertiary);margin-left:4px">${m.autor_nombre||m.autor}</span>` : ''}
+      ${!esMio ? `<span style="font-size:10px;color:var(--color-text-tertiary);margin-left:4px">${_escHtml(m.autor_nombre||m.autor)}</span>` : ''}
       <div style="max-width:70%;padding:9px 13px;border-radius:${esMio?'14px 14px 4px 14px':'14px 14px 14px 4px'};background:${esMio?'#1a9e5c':'var(--color-background-secondary)'};color:${esMio?'#fff':'var(--color-text-primary)'};font-size:13px;line-height:1.5;word-break:break-word">
-        ${m.texto}${linkHTML}
+        ${_escHtml(m.texto)}${linkHTML}
       </div>
       <span style="font-size:10px;color:var(--color-text-tertiary);margin:0 4px">${hora}</span>
     </div>`;
