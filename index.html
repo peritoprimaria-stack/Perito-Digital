@@ -2288,6 +2288,7 @@ body.sin-registro-aud .aud-solo{display:block}
       <input id="seg-buscar" type="text" placeholder="Buscar alumno..." oninput="renderSeguimiento()" style="font-size:13px;padding:7px 10px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);width:180px">
       <button onclick="guardarSeguimiento()" style="padding:7px 16px;background:#1a9e5c;color:#fff;border:none;border-radius:var(--border-radius-md);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">Guardar cambios</button>
       <button onclick="verInformeSeguimiento()" style="padding:7px 16px;background:var(--color-background-info);color:var(--color-text-info);border:0.5px solid var(--color-border-info);border-radius:var(--border-radius-md);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">Ver informe</button>
+      <button onclick="imprimirInformeSeguimiento()" style="padding:7px 16px;background:#1a2744;color:#fff;border:none;border-radius:var(--border-radius-md);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">🖨️ Imprimir informe del curso</button>
     </div>
     <div id="seg-auto-badge" style="display:none;margin-bottom:10px;font-size:12px;padding:6px 12px;background:var(--color-background-success);color:var(--color-text-success);border-radius:var(--border-radius-md);display:inline-block">✅ Las faltas de este curso se calculan automáticamente desde los registros de asistencia</div>
   </div>
@@ -4834,6 +4835,10 @@ function loginStaff(){
       // Si es tutor con múltiples hijos, mostrar selector
       if(res.rol === 'tutor' && res.hijos && res.hijos.length > 1) {
         mostrarSelectorHijo(res);
+      } else if(res.rol === 'tutor' && res.hijos && res.hijos.length === 1) {
+        // Un solo hijo/a: entra directo a su vista (igual que si lo hubiera elegido)
+        window._tutorRes = res;
+        elegirHijo(res.hijos[0].legajo, res.hijos[0].nombre, res.hijos[0].curso);
       } else {
         doLogin(res.nombre, res.rol.toLowerCase(), res.usuario || usuario, res);
         showToast('Bienvenido/a ' + res.nombre, '✅');
@@ -13119,6 +13124,108 @@ function verInformeSeguimiento() {
   }).join('');
 
   panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+// ── Informe imprimible por curso: inasistencia acumulada ───────────────
+function imprimirInformeSeguimiento() {
+  if (!_segDatos || !_segDatos.length) { showToast('No hay alumnos para imprimir en este curso', '⚠️'); return; }
+  const curso = document.getElementById('seg-curso')?.value || '';
+  const esc = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const fmtFecha = f => { const m = String(f||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3]+'/'+m[2]+'/'+m[1] : ''; };
+  const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const h = new Date();
+  const hoyLinda = h.getDate() + ' de ' + meses[h.getMonth()] + ' de ' + h.getFullYear();
+
+  // Orden: más faltas primero; a igual cantidad, alfabético
+  const lista = _segDatos.slice().sort((a,b) => (b.faltas||0) - (a.faltas||0) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const n10 = lista.filter(a => a.faltas >= 10).length;
+  const n20 = lista.filter(a => a.faltas >= 20).length;
+  const n28 = lista.filter(a => a.faltas >= 28).length;
+  const total = lista.reduce((t,a) => t + (Number(a.faltas)||0), 0);
+  const prom = (total / lista.length).toFixed(1).replace('.', ',');
+
+  const celdaHito = (a, min, cit, conc, bg) => {
+    if (!(a.faltas >= min)) return '<td class="c">—</td>';
+    const f = fmtFecha(a[cit]);
+    return `<td class="c" style="background:${bg}">${f ? 'Cit. ' + f : 'Sin citar'}<br><b>${a[conc] ? 'Concurrió' : 'No concurrió'}</b></td>`;
+  };
+
+  const filas = lista.map((a, i) => {
+    const f = Number(a.faltas) || 0;
+    const color = f >= 28 ? '#A32D2D' : f >= 20 ? '#993C1D' : f >= 10 ? '#854F0B' : '#000';
+    return `<tr>
+      <td class="c">${i+1}</td>
+      <td>${esc(a.nombre)}</td>
+      <td class="c" style="font-weight:700;font-size:13px;color:${color}">${f}</td>
+      ${celdaHito(a, 10, 'cit10', 'conc10', '#FAEEDA')}
+      ${celdaHito(a, 20, 'cit20', 'conc20', '#FAECE7')}
+      ${celdaHito(a, 28, 'cit28', 'conc28', '#FCEBEB')}
+    </tr>`;
+  }).join('');
+
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<title>Inasistencias acumuladas — ${esc(curso)}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: Arial, sans-serif; font-size: 11px; color: #000; padding: 20px 28px; }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #1a2744; padding-bottom: 10px; margin-bottom: 12px; }
+  .cn { font-size: 17px; font-weight: 700; color: #1a2744; }
+  .sub { font-size: 10px; color: #555; margin-top: 2px; }
+  .titulo { text-align: center; font-size: 14px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin: 8px 0 10px; border: 2px solid #1a2744; padding: 7px; border-radius: 6px; }
+  .resumen { display: flex; gap: 8px; margin-bottom: 12px; }
+  .resumen div { flex: 1; border: 1px solid #ccc; border-radius: 6px; padding: 6px 8px; text-align: center; }
+  .resumen b { display: block; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #999; padding: 4px 6px; vertical-align: middle; }
+  th { background: #1a2744; color: #fff; font-size: 10px; }
+  td.c, th.c { text-align: center; }
+  tr { page-break-inside: avoid; }
+  thead { display: table-header-group; }
+  .pie { margin-top: 14px; font-size: 9px; color: #777; text-align: center; border-top: 1px solid #ddd; padding-top: 6px; }
+  .firmas { display: flex; justify-content: space-around; margin-top: 40px; page-break-inside: avoid; }
+  .firmas div { width: 38%; text-align: center; border-top: 1px solid #000; padding-top: 5px; font-size: 10px; }
+  .noprint { text-align: center; margin-bottom: 12px; }
+  .noprint button { padding: 8px 18px; font-size: 13px; cursor: pointer; }
+  @media print { .noprint { display: none; } body { padding: 0; } }
+</style></head><body>
+  <div class="noprint"><button onclick="window.print()">🖨️ Imprimir</button></div>
+  <div class="header">
+    <div style="display:flex;align-items:center;gap:12px">
+      <img src="${PM_LOGO}" style="height:52px;width:auto" alt="Logo"/>
+      <div><div class="cn">Colegio Perito Moreno</div><div class="sub">Tomás Valle 5662, González Catán · Nivel Secundario</div></div>
+    </div>
+    <div style="text-align:right;font-size:10px;color:#555">González Catán, ${hoyLinda}</div>
+  </div>
+  <div class="titulo">Inasistencias acumuladas · Curso ${esc(curso)}</div>
+  <div class="resumen">
+    <div><b>${lista.length}</b>Alumnos</div>
+    <div><b>${prom}</b>Promedio de faltas</div>
+    <div style="background:#FAEEDA"><b>${n10}</b>Con 10 o más</div>
+    <div style="background:#FAECE7"><b>${n20}</b>Con 20 o más</div>
+    <div style="background:#FCEBEB"><b>${n28}</b>Con 28 o más</div>
+  </div>
+  <table>
+    <thead><tr>
+      <th class="c" style="width:28px">N°</th><th>Alumno/a</th><th class="c" style="width:48px">Faltas</th>
+      <th class="c">⚑ 10 faltas</th><th class="c">⚑ 20 faltas</th><th class="c">⚑ 28 faltas</th>
+    </tr></thead>
+    <tbody>${filas}</tbody>
+  </table>
+  <div class="firmas"><div>Firma del Preceptor/a</div><div>Firma de Dirección</div></div>
+  <div class="pie">Ordenado de mayor a menor cantidad de inasistencias · Generado el ${hoyLinda} · Portal Perito Digital</div>
+</body></html>`;
+
+  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  if (!win) {
+    const link = document.createElement('a');
+    link.href = url; link.download = 'Inasistencias_' + curso + '.html';
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  showToast('Informe del curso ' + curso + ' generado', '✅');
 }
 
 function inicializarBanos() {
