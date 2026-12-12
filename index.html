@@ -5915,7 +5915,7 @@ function cargarLegajosEOE() {
     await Promise.all(grupos.map(async g => {
       const prefix = `${sanitize(g.curso)}/${sanitize(g.alumno)}/`;
       try {
-        const { data } = await getSupa().storage.from(SUPA_BUCKET).list(prefix, { limit:100, sortBy:{column:'created_at',order:'asc'} });
+        const data = await certListarServidor(prefix, 'asc');
         archivosMap[g.alumno.toUpperCase()] = (data||[]).map(f => ({
           nombre: f.name,
           nombreLimpio: f.name.replace(/^\d+_/,''),
@@ -6078,8 +6078,7 @@ async function certSubirDesdeHistorial(input) {
   if (archivo.size > 10 * MB) { showToast('El archivo sigue pesando más de 10MB. Probá con una imagen más chica','❌'); input.value = ''; return; }
   const path = certNombreArchivo(alumno, curso, archivo);
   try {
-    const { error } = await getSupa().storage.from(SUPA_BUCKET).upload(path, archivo, { cacheControl:'3600', upsert:false });
-    if (error) throw error;
+    await certSubirServidor(path, archivo);
     showToast(resumenCompresion ? 'Adjunto guardado ✓ · Comprimido: ' + resumenCompresion : 'Adjunto guardado ✓', '✅', resumenCompresion ? 8000 : 3400);
     input.value = '';
     cargarLegajosEOE();
@@ -6097,9 +6096,8 @@ async function certVerArchivoPorPath(btn) {
   const path = btn.dataset.path;
   if (!path) return;
   try {
-    const { data, error } = await getSupa().storage.from(SUPA_BUCKET).createSignedUrl(path, 3600);
-    if (error) throw error;
-    window.open(data.signedUrl, '_blank');
+    const url = await certUrlFirmada(path, 3600);
+    window.open(url, '_blank');
   } catch(err) { showToast('No se pudo abrir el archivo','❌'); }
 }
 
@@ -6109,8 +6107,7 @@ async function certEliminarYRecargar(btn) {
   const nombre = btn.dataset.nombre;
   if (!confirm(`¿Eliminar "${nombre}"?\nEsta acción no se puede deshacer.`)) return;
   try {
-    const { error } = await getSupa().storage.from(SUPA_BUCKET).remove([path]);
-    if (error) throw error;
+    await certBorrarServidor(path);
     showToast('Archivo eliminado','🗑️');
     cargarLegajosEOE();
   } catch(err) { showToast('Error al eliminar','❌'); }
@@ -6159,8 +6156,8 @@ async function exportarHistorialEOE(legajosStr, alumno, curso, archivosStr) {
   const SIETE_DIAS = 7 * 24 * 3600;
   const archivosConUrl = (await Promise.all(archivos.map(async (a, i) => {
     try {
-      const { data, error } = await getSupa().storage.from(SUPA_BUCKET).createSignedUrl(a.path, SIETE_DIAS);
-      return { ...a, _n: i + 1, signedUrl: error ? null : data.signedUrl };
+      const url = await certUrlFirmada(a.path, SIETE_DIAS);
+      return { ...a, _n: i + 1, signedUrl: url || null };
     } catch(e) { return { ...a, _n: i + 1, signedUrl: null }; }
   }))).sort((a,b) => (b.fecha||'').localeCompare(a.fecha||'') || b._n - a._n);   // más nuevo primero
 
@@ -15226,6 +15223,21 @@ function getSupa() {
   return _supa;
 }
 
+// ── Acceso a certificados a través del servidor (rol exigido en el Apps Script) ──
+async function certApi(accion, extra) {
+  const res = await callWebApp(Object.assign({ accion: accion }, extra));
+  if (!res || res.ok === false) throw new Error((res && res.error) || 'Error del servidor');
+  return res;
+}
+async function certListarServidor(prefix, orden) { return (await certApi('certListar', { prefix: prefix, orden: orden })).archivos || []; }
+async function certUrlFirmada(path, segundos)   { return (await certApi('certFirmarUrl', { path: path, segundos: segundos })).url; }
+async function certBorrarServidor(path)         { await certApi('certEliminar', { path: path }); }
+async function certSubirServidor(path, archivo) {
+  const r = await certApi('certFirmarSubida', { path: path });
+  const { error } = await getSupa().storage.from(SUPA_BUCKET).uploadToSignedUrl(path, r.token, archivo, { cacheControl: '3600', upsert: false });
+  if (error) throw error;
+}
+
 // ── Estado local de certificados ────────────────────────────────
 let certCursoActual   = '';
 let certAlumnoActual  = '';
@@ -15354,12 +15366,7 @@ async function certCargarLista() {
   const prefix = `${sanitize(certCursoActual)}/${sanitize(certAlumnoActual)}/`;
 
   try {
-    const supa = getSupa();
-    const { data, error } = await supa.storage
-      .from(SUPA_BUCKET)
-      .list(prefix, { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
-
-    if (error) throw error;
+    const data = await certListarServidor(prefix, 'desc');
 
     if (!data || data.length === 0) {
       lista.innerHTML = '<div style="text-align:center;padding:24px;color:#bbb;font-size:13px">📂 No hay documentos subidos para este alumno</div>';
@@ -15370,7 +15377,7 @@ async function certCargarLista() {
       const nombre = f.name;
       const nombreMostrado = nombre.replace(/^\d+_/, ''); // quitar timestamp
       const icon = certExtIcon(nombre);
-      const size = certFormatSize(f.metadata?.size);
+      const size = certFormatSize(f.size);
       const fecha = certFormatFecha(f.created_at);
       const pathCompleto = prefix + nombre;
 
@@ -15419,8 +15426,6 @@ async function certSubirArchivo(archivo) {
   certSetStatus('<span class="cert-spinner"></span>Subiendo...', false);
 
   try {
-    const supa = getSupa();
-
     // Supabase JS v2 no tiene progress nativo en upload —
     // simulamos la barra para mejor UX
     let progFake = 0;
@@ -15429,16 +15434,8 @@ async function certSubirArchivo(archivo) {
       certSetProgress(progFake, true);
     }, 200);
 
-    const { error } = await supa.storage
-      .from(SUPA_BUCKET)
-      .upload(path, archivo, {
-        cacheControl: '3600',
-        upsert: false
-      });
-
-    clearInterval(progInterval);
-
-    if (error) throw error;
+    try { await certSubirServidor(path, archivo); }
+    finally { clearInterval(progInterval); }
 
     certSetProgress(100, true);
     certSetStatus('✅ Archivo subido correctamente', false);
@@ -15467,13 +15464,8 @@ async function certSubirArchivo(archivo) {
 // ── Ver / descargar archivo (URL firmada 1h) ─────────────────────
 async function certVerArchivo(path) {
   try {
-    const supa = getSupa();
-    const { data, error } = await supa.storage
-      .from(SUPA_BUCKET)
-      .createSignedUrl(path, 3600); // 1 hora
-
-    if (error) throw error;
-    window.open(data.signedUrl, '_blank');
+    const url = await certUrlFirmada(path, 3600); // 1 hora
+    window.open(url, '_blank');
 
   } catch (err) {
     showToast('No se pudo abrir el archivo', '❌');
@@ -15487,12 +15479,7 @@ async function certEliminarArchivo(path, nombreMostrado) {
   if (!confirm(`¿Eliminar el archivo "${limpio}"?\nEsta acción no se puede deshacer.`)) return;
 
   try {
-    const supa = getSupa();
-    const { error } = await supa.storage
-      .from(SUPA_BUCKET)
-      .remove([path]);
-
-    if (error) throw error;
+    await certBorrarServidor(path);
 
     showToast('Archivo eliminado', '🗑️');
     certCargarLista();
