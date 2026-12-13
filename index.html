@@ -4672,7 +4672,7 @@ function callWebApp(params) {
   // Operaciones de escritura en bloque usan timeout extendido (90s)
   const accionesLentas = ['guardarCalificacionesBloque','guardarAsistencia','registrarActaAccidente',
     'registrarAusenciaDocenteTodos','registrarAusenciaDocente','guardarAsistenciaMateriaEsp','bibRegistrarPrestamo','bibMarcarDevuelto',
-    'subirPlanificacion','obtenerContenidoPlanificacion'];
+    'subirPlanificacion','obtenerContenidoPlanificacion','abrirArchivo'];
   const esLenta = accionesLentas.includes(params.accion);
   const timeoutMs = esLenta ? 90000 : 30000;
 
@@ -7102,6 +7102,34 @@ function subirArchivo() {
   reader.readAsDataURL(file);
 }
 
+// Abre un archivo privado de Drive: el servidor verifica la sesión y que el archivo le corresponda
+async function abrirArchivoSeguro(tipo, id) {
+  const win = window.open('', '_blank');   // se abre al instante para que el navegador no bloquee la ventana
+  if (win) { try { win.document.write('<p style="font-family:sans-serif;padding:24px">Abriendo archivo…</p>'); } catch(e) {} }
+  try {
+    const res = await callWebApp({ accion: 'abrirArchivo', tipo: tipo, id: id, usuario: currentUser, rol: currentRole });
+    if (!res || !res.ok) throw new Error((res && res.error) || 'No se pudo abrir el archivo');
+    const bin = atob(res.base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: res.mime || 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const sePuedeVer = /^(application\/pdf|image\/|text\/)/.test(res.mime || '');
+    if (win && sePuedeVer) {
+      win.location.href = url;
+    } else {
+      const a = document.createElement('a');
+      a.href = url; a.download = res.nombre || 'archivo';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      if (win) win.close();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+  } catch (err) {
+    if (win) win.close();
+    showToast(String((err && err.message) || 'No se pudo abrir el archivo'), '❌');
+  }
+}
+
 function cargarArchivos() {
   const cont = document.getElementById('archivos-lista');
   if (!cont) return;
@@ -7124,14 +7152,14 @@ function cargarArchivos() {
         badge = `<span style="font-size:10.5px;font-weight:700;color:#5E35B1;background:#EDE7F6;padding:2px 8px;border-radius:20px;margin-left:6px">📌 Compartido con vos</span>`;
       }
       return `
-      <div class="file-item" onclick="window.open('${f.url}','_blank')">
+      <div class="file-item" onclick="abrirArchivoSeguro('archivo','${f.id}')">
         <div class="file-icon">📄</div>
         <div class="file-info">
           <div class="file-name">${f.nombre}${badge}</div>
           <div class="file-meta">${f.curso||''} · ${f.materia||''} · ${f.fecha||''}</div>
         </div>
         <div class="file-actions">
-          <button class="btn btn-sm btn-outline" onclick="event.stopPropagation();window.open('${f.url}','_blank')">⬇️ Ver</button>
+          <button class="btn btn-sm btn-outline" onclick="event.stopPropagation();abrirArchivoSeguro('archivo','${f.id}')">⬇️ Ver</button>
         </div>
       </div>`;
     }).join('');
@@ -11714,7 +11742,7 @@ function cargarComunicados() {
       const leido   = comunicadosLeidos.includes(c.id);
       const fecha   = c.fecha ? new Date(c.fecha).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'numeric'}) : '';
       const adjunto = c.archivoUrl
-        ? `<a href="${c.archivoUrl}" target="_blank" class="com-adjunto">📎 ${_escHtml(c.archivoNombre || 'Ver adjunto')}</a>`
+        ? `<a href="#" onclick="event.stopPropagation();abrirArchivoSeguro('comunicado','${_escHtml(c.id)}');return false;" class="com-adjunto">📎 ${_escHtml(c.archivoNombre || 'Ver adjunto')}</a>`
         : '';
       const dest = c.destinatarios
         ? `<span class="com-dest-badge ${destClass[c.destinatarios]||'alumnos'}">${_escHtml(destLabel[c.destinatarios]||c.destinatarios)}${c.curso ? ' — ' + _escHtml(c.curso) : ''}</span>`
