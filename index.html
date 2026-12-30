@@ -1271,6 +1271,8 @@ body.sin-registro-aud .aud-solo{display:block}
             <select id="cal-periodo" style="padding:7px 12px;background:#ffffff;border:1px solid #e8d5c4;border-radius:8px;color:#1a1a1a;font-family:inherit;font-size:12px" onchange="buildGrades();cargarCalificacionesExistentes()">
               <option value="1BIM">1° Bimestre</option>
               <option value="1CUAT">1° Cuatrimestre</option>
+          <option value="INTAGO">Intensif. 1° Cuat. (agosto)</option>
+          <option value="INTDIC">Intensif. 1° Cuat. (diciembre)</option>
               <option value="3BIM">3° Bimestre</option>
               <option value="2CUAT">2° Cuatrimestre</option>
               <option value="DIC">Diciembre</option>
@@ -1287,7 +1289,7 @@ body.sin-registro-aud .aud-solo{display:block}
               <option>3A</option><option>3B</option><option>4A</option><option>4B</option>
               <option>5A</option><option>5B</option><option>6A</option><option>6B</option>
             </select>
-            <select id="cal-materia" style="padding:8px 14px;background:#ffffff;border:1px solid #c8e6d4;border-radius:9px;color:#1a1a1a;font-family:inherit;font-size:13px;min-width:200px">
+            <select id="cal-materia" style="padding:8px 14px;background:#ffffff;border:1px solid #c8e6d4;border-radius:9px;color:#1a1a1a;font-family:inherit;font-size:13px;min-width:200px" onchange="buildGrades();cargarCalificacionesExistentes()">
               <option value="">— Seleccioná curso primero —</option>
             </select>
           </div>
@@ -1330,6 +1332,8 @@ body.sin-registro-aud .aud-solo{display:block}
               <select id="inf-periodo" style="padding:8px 14px;background:#ffffff;border:1px solid #c8e6d4;border-radius:9px;color:#1a1a1a;font-family:inherit;font-size:13px">
                 <option value="1BIM">1° Bimestre</option>
                 <option value="1CUAT">1° Cuatrimestre</option>
+          <option value="INTAGO">Intensif. 1° Cuat. (agosto)</option>
+          <option value="INTDIC">Intensif. 1° Cuat. (diciembre)</option>
                 <option value="3BIM">3° Bimestre</option>
                 <option value="2CUAT">2° Cuatrimestre</option>
                 <option value="DIC">Diciembre</option>
@@ -7017,6 +7021,14 @@ function buildGrades(){
       ${colFinal}
     </tr>`;
   }).join('');
+
+  // Intensificación: solo se habilita a quien tiene desaprobado el 1° cuatrimestre
+  if (periodo === 'INTAGO' || periodo === 'INTDIC') {
+    lista.forEach((s, i) => {
+      const sel = document.getElementById('grade-' + i);
+      if (sel) sel.disabled = true;
+    });
+  }
 }
 
 // Detecta cuando en DIC/FEB se pone TEP o TED → avisa que falta Cal. Final numérica
@@ -7083,6 +7095,16 @@ function cargarCalificacionesExistentes() {
   const periodo = document.getElementById('cal-periodo').value;
   if (!curso || !materia || alumnosCalificaciones.length === 0) return;
 
+  // Al cambiar de materia no tiene que quedar habilitado nadie de la anterior
+  if (periodo === 'INTAGO' || periodo === 'INTDIC') {
+    alumnosCalificaciones.forEach((s, i) => {
+      const sel = document.getElementById('grade-' + i);
+      const info = document.getElementById('estado-grade-' + i);
+      if (sel) { sel.value = ''; sel.disabled = true; sel.style.color = ''; }
+      if (info) info.textContent = '—';
+    });
+  }
+
   callWebApp({ accion: 'obtenerCalificaciones', curso, materia, anio: new Date().getFullYear() }).then(res => {
     if (!res || !res.ok || !res.calificaciones.length) return;
 
@@ -7091,7 +7113,7 @@ function cargarCalificacionesExistentes() {
 
     const colPeriodo = {
       '1BIM':'bim1', '1CUAT':'cuat1', '3BIM':'bim3',
-      '2CUAT':'cuat2', 'DIC':'dic', 'FEB':'feb'
+      '2CUAT':'cuat2', 'DIC':'dic', 'FEB':'feb', 'INTAGO':'intAgo', 'INTDIC':'intDic'
     }[periodo];
 
     alumnosCalificaciones.forEach((a, i) => {
@@ -7099,6 +7121,12 @@ function cargarCalificacionesExistentes() {
       if (!datos) return;
       const val = datos[colPeriodo];
       const sel = document.getElementById('grade-' + i);
+      if (sel && (periodo === 'INTAGO' || periodo === 'INTDIC')) {
+        const original = parseFloat(datos.cuat1);
+        sel.disabled = !(original < 7);
+        const info = document.getElementById('estado-grade-' + i);
+        if (info && !isNaN(original)) info.textContent = '1° cuat.: ' + original + (original < 7 ? '' : ' (aprobado)');
+      }
       if (sel && val !== undefined && val !== '') {
         sel.value = val;
         colorGradeSelect(sel, periodo, i);
@@ -7181,7 +7209,7 @@ function guardarCalificaciones() {
 
 // Apps Script suele ejecutar igual aunque el navegador no reciba la respuesta (CORS/latencia).
 // Verificamos en silencio releyendo las notas antes de mostrar error definitivo.
-const PERIODO_CAMPO = { '1BIM':'bim1', '1CUAT':'cuat1', '3BIM':'bim3', '2CUAT':'cuat2', 'DIC':'dic', 'FEB':'feb' };
+const PERIODO_CAMPO = { 'INTAGO':'intAgo', 'INTDIC':'intDic', '1BIM':'bim1', '1CUAT':'cuat1', '3BIM':'bim3', '2CUAT':'cuat2', 'DIC':'dic', 'FEB':'feb' };
 function verificarGuardadoCalificaciones(curso, materia, periodo, alumnosBloque, resOriginal) {
   showToast('⏳ Verificando guardado...', '⏳');
   const campo = PERIODO_CAMPO[periodo] || 'bim1';
@@ -8871,9 +8899,9 @@ function periFichaAlumnoP(a) {
   } else {
     h += '<br><br>📝 <b>Notas</b> (la última cargada de cada materia)<br>' + mats.map(m => {
       let ult = null;
-      PER.forEach(p => { if (m[p[0]] !== '' && m[p[0]] != null) ult = { v: m[p[0]], p: p[1] }; });
+      PER.forEach(p => { if (m[p[0]] !== '' && m[p[0]] != null) ult = { v: m[p[0]], p: p[1], txt: (p[0] === 'cuat1' && m.cuat1Txt) || m[p[0]] }; });
       const num = ult ? parseFloat(String(ult.v).replace(',', '.')) : NaN;
-      return '• ' + periEsc(periTitulo(m.materia)) + ': ' + (ult ? '<b>' + periEsc(ult.v) + '</b> (' + ult.p + ')' + (!isNaN(num) && num < 7 ? ' ⚠️' : '') : '—') +
+      return '• ' + periEsc(periTitulo(m.materia)) + ': ' + (ult ? '<b>' + periEsc(ult.txt) + '</b> (' + ult.p + ')' + (!isNaN(num) && num < 7 ? ' ⚠️' : '') : '—') +
              (m.estadoFinal ? ' · ' + periEsc(m.estadoFinal) : '');
     }).join('<br>');
   }
@@ -10141,7 +10169,7 @@ function infHtmlPDF(s, docentes, resAsist, resNotas) {
     const v = x => (x === '' || x === null || x === undefined) ? '—' : infEsc(x);
     datos += `<h2>Calificaciones registradas</h2>
       <table><thead><tr><th style="text-align:left">Materia</th><th>1° Bim.</th><th>1° Cuat.</th><th>3° Bim.</th><th>2° Cuat.</th><th>Dic.</th><th>Feb.</th><th>Estado final</th></tr></thead><tbody>` +
-      resNotas.materias.map(m => `<tr><td style="text-align:left">${infEsc(m.materia)}</td><td>${v(m.bim1)}</td><td>${v(m.cuat1)}</td><td>${v(m.bim3)}</td><td>${v(m.cuat2)}</td><td>${v(m.dic)}</td><td>${v(m.feb)}</td><td>${v(m.estadoFinal)}</td></tr>`).join('') +
+      resNotas.materias.map(m => `<tr><td style="text-align:left">${infEsc(m.materia)}</td><td>${v(m.bim1)}</td><td>${v(m.cuat1Txt || m.cuat1)}</td><td>${v(m.bim3)}</td><td>${v(m.cuat2)}</td><td>${v(m.dic)}</td><td>${v(m.feb)}</td><td>${v(m.estadoFinal)}</td></tr>`).join('') +
       '</tbody></table>';
   }
 
@@ -11105,7 +11133,7 @@ function cargarResumenCurso() {
           const colorAlerta = alerta ? '#c62828' : '#555';
 
           const celdasNotas = periodoKeys.map(k => {
-            const val = notas[k] || '—';
+            const val = (k === 'cuat1' && notas.cuat1Txt) || notas[k] || '—';
             return `<td style="text-align:center;padding:3px 5px;font-size:11px;border:1px solid #eee;background:${bgAlerta}">${val}</td>`;
           }).join('');
 
@@ -11294,7 +11322,7 @@ function exportarResumenIntegral() {
       const alerta = im.alerta === true;
       const bg     = alerta ? '#ffebee' : (ai%2===0?'#fafafa':'#fff');
       return periodoKeys.map(k =>
-        `<td style="text-align:center;padding:4px;border:1px solid #ddd;font-size:11px;background:${bg}">${notas[k]||'—'}</td>`
+        `<td style="text-align:center;padding:4px;border:1px solid #ddd;font-size:11px;background:${bg}">${(k==='cuat1' && notas.cuat1Txt) || notas[k] || '—'}</td>`
       ).join('') +
       `<td style="text-align:center;padding:4px;border:1px solid #ddd;font-size:11px;background:${bg};color:${alerta?'#c62828':'#555'};font-weight:${alerta?'800':'400'}">${im.inasist?im.inasist.toFixed(1):'—'}${alerta?' ⚠️':''}</td>`;
     }).join('');
@@ -11431,7 +11459,7 @@ function cargarResumenAlumno() {
           const ec = m.estadoFinal==='Promovido'?'#4CAF50':m.estadoFinal==='Adeuda'?'#F44336':'#FF9800';
           return `<tr>
             <td style="padding:8px 12px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.05)">${m.materia}</td>
-            ${[m.bim1,m.cuat1,m.bim3,m.cuat2,m.dic,m.feb].map(n=>`<td style="text-align:center;padding:6px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.05)">${n||'—'}</td>`).join('')}
+            ${[m.bim1,m.cuat1Txt||m.cuat1,m.bim3,m.cuat2,m.dic,m.feb].map(n=>`<td style="text-align:center;padding:6px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.05)">${n||'—'}</td>`).join('')}
             <td style="text-align:center;padding:6px;border-bottom:1px solid rgba(255,255,255,.05)"><span style="color:${ec};font-weight:700;font-size:12px">${m.estadoFinal||'—'}</span></td>
           </tr>`;
         }).join('')}</tbody>
@@ -11735,7 +11763,7 @@ function generarInformePeriodo() {
     const esBim    = (periodo === '1BIM' || periodo === '3BIM');
     const esDicFeb = (periodo === 'DIC'  || periodo === 'FEB');
     const umbral   = esDicFeb ? 4 : 7;
-    const periodoLabel = { '1BIM':'1° Bimestre','1CUAT':'1° Cuatrimestre','3BIM':'3° Bimestre','2CUAT':'2° Cuatrimestre','DIC':'Diciembre','FEB':'Febrero' }[periodo] || periodo;
+    const periodoLabel = { '1BIM':'1° Bimestre','1CUAT':'1° Cuatrimestre','INTAGO':'Intensificación 1° Cuat. (agosto)','INTDIC':'Intensificación 1° Cuat. (diciembre)','3BIM':'3° Bimestre','2CUAT':'2° Cuatrimestre','DIC':'Diciembre','FEB':'Febrero' }[periodo] || periodo;
 
     // Clasificar
     let aprobados = 0, intensifican = 0, sinNota = 0;
@@ -11889,7 +11917,7 @@ function cargarMisNotas() {
         </tr></thead>
         <tbody>${res.materias.map(m => {
           const estadoCol = m.estadoFinal==='Promovido'?'#4CAF50':m.estadoFinal==='Adeuda'?'#F44336':'#FF9800';
-          const vals = [m.bim1, m.cuat1, m.bim3, m.cuat2, m.dic, m.feb];
+          const vals = [m.bim1, m.cuat1Txt || m.cuat1, m.bim3, m.cuat2, m.dic, m.feb];
           return `<tr>
             <td style="padding:8px 12px;font-size:13px;font-weight:600;border-bottom:1px solid rgba(255,255,255,.05)">${m.materia}</td>
             ${vals.map((n, idx) => `<td style="text-align:center;padding:6px;font-size:12px;border-bottom:1px solid rgba(255,255,255,.05);line-height:1.3">${esBim[idx] ? expandirTEA(n) : (n||'—')}</td>`).join('')}
@@ -13131,7 +13159,7 @@ function cargarEvolucion() {
         html += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#fdf8f3"><th style="padding:8px;text-align:left;border-bottom:1px solid #e8d5c4">Materia</th><th style="padding:8px;text-align:center;border-bottom:1px solid #e8d5c4">1°Inf</th><th style="padding:8px;text-align:center;border-bottom:1px solid #e8d5c4">1°C</th><th style="padding:8px;text-align:center;border-bottom:1px solid #e8d5c4">2°Inf</th><th style="padding:8px;text-align:center;border-bottom:1px solid #e8d5c4">2°C</th><th style="padding:8px;text-align:center;border-bottom:1px solid #e8d5c4">Dic</th><th style="padding:8px;text-align:center;border-bottom:1px solid #e8d5c4">Feb</th><th style="padding:8px;text-align:center;border-bottom:1px solid #e8d5c4">Final</th></tr></thead><tbody>';
         notas[anio].forEach(m => {
           const fc = m.estadoFinal === 'Aprobado' ? '#E8F5E9' : m.estadoFinal === 'Intensifica' ? '#FFF8E1' : m.estadoFinal ? '#FFEBEE' : '';
-          html += `<tr style="border-bottom:1px solid #f0e9e0;background:${fc}"><td style="padding:8px;font-weight:500">${m.materia}</td><td style="padding:8px;text-align:center">${m.bim1||'—'}</td><td style="padding:8px;text-align:center">${m.cuat1||'—'}</td><td style="padding:8px;text-align:center">${m.bim3||'—'}</td><td style="padding:8px;text-align:center">${m.cuat2||'—'}</td><td style="padding:8px;text-align:center">${m.dic||'—'}</td><td style="padding:8px;text-align:center">${m.feb||'—'}</td><td style="padding:8px;text-align:center;font-weight:700">${m.estadoFinal||'—'}</td></tr>`;
+          html += `<tr style="border-bottom:1px solid #f0e9e0;background:${fc}"><td style="padding:8px;font-weight:500">${m.materia}</td><td style="padding:8px;text-align:center">${m.bim1||'—'}</td><td style="padding:8px;text-align:center">${m.cuat1Txt||m.cuat1||'—'}</td><td style="padding:8px;text-align:center">${m.bim3||'—'}</td><td style="padding:8px;text-align:center">${m.cuat2||'—'}</td><td style="padding:8px;text-align:center">${m.dic||'—'}</td><td style="padding:8px;text-align:center">${m.feb||'—'}</td><td style="padding:8px;text-align:center;font-weight:700">${m.estadoFinal||'—'}</td></tr>`;
         });
         html += '</tbody></table></div></div>';
       });
@@ -16260,7 +16288,7 @@ function _generarHTMLRITE(nombre, curso, resNotas, resAsist, resMaterias) {
 
   const filasNotas = materiasValidas.length
     ? materiasValidas.map(m => {
-        const vals = [m.bim1, m.cuat1, m.bim3, m.cuat2, m.dic, m.feb];
+        const vals = [m.bim1, m.cuat1Txt || m.cuat1, m.bim3, m.cuat2, m.dic, m.feb];
         const estColor = m.estadoFinal === 'Promovido' ? '#2E7D32' : m.estadoFinal === 'Adeuda' ? '#c0392b' : '#b8860b';
         return `<tr><td style="font-weight:600;text-align:left;padding:7px 10px">${m.materia}</td>${vals.map((v,i) => `<td style="text-align:center;padding:7px 6px">${esBim[i] ? expandTEA(v) : (v||'—')}</td>`).join('')}<td style="text-align:center;color:${estColor};font-weight:700;padding:7px 10px">${m.estadoFinal||'—'}</td></tr>`;
       }).join('')
