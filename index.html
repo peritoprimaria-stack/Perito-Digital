@@ -5020,11 +5020,12 @@ function califAlumnosDeCurso() {
 function califHojaHTML(h) {
   const e = _escHtml;
   const linea = (v, w) => `<span class="ln" style="min-width:${w}px">${e(v)}</span>`;
+  const dos = v => (v === '' || v == null || isNaN(Number(v))) ? v : Number(v).toFixed(2);
   const completar = (lista, n) => lista.concat(Array.from({ length: Math.max(0, n - lista.length) }, () => ({})));
-  const tablaCuat = (titulo, lista, n) => `<table><colgroup><col style="width:4%"><col style="width:32%"><col span="6" style="width:6%"><col style="width:9%"><col></colgroup>
+  const tablaCuat = (titulo, lista, n) => `<table><colgroup><col style="width:4%"><col style="width:28%"><col span="6" style="width:6%"><col style="width:9%"><col></colgroup>
     <tr><th rowspan="2">Nº</th><th rowspan="2">${titulo}</th><th colspan="4">CUATRIMESTRE</th><th colspan="2">Períodos de Intensificación</th><th rowspan="2">CALIFICACIÓN FINAL</th><th rowspan="2">OBSERVACIONES</th></tr>
     <tr><th>1º</th><th>Intensif. AGO.</th><th>Intensif. 1º DIC.</th><th>2º</th><th>Dic</th><th>Feb</th></tr>
-    ${completar(lista, n).map((m, i) => `<tr><td class="c">${i + 1}</td><td>${e(m.materia)}</td>${[m.c1, m.ago, m.dic1, m.c2, m.dic, m.feb, m.final].map(v => `<td class="c">${e(v)}</td>`).join('')}<td class="obs">${e(m.obs)}</td></tr>`).join('')}</table>`;
+    ${completar(lista, n).map((m, i) => `<tr><td class="c">${i + 1}</td><td>${e(m.materia)}</td>${[m.c1, m.ago, m.dic1, m.c2, m.dic, m.feb, dos(m.final)].map(v => `<td class="c">${e(v)}</td>`).join('')}<td class="obs">${e(m.obs)}</td></tr>`).join('')}</table>`;
   const tablaMeses = (titulo, lista) => `<table><colgroup><col style="width:4%"><col style="width:32%"><col span="6" style="width:7%"><col></colgroup>
     <tr><th>Nº</th><th>${titulo}</th><th>Marzo</th><th>Julio</th><th>Agosto</th><th>Dic. 1º</th><th>Dic 2º</th><th>Febrero</th><th>OBSERVACIONES</th></tr>
     ${completar(lista, 4).map((m, i) => `<tr><td class="c">${i + 1}</td><td>${e(m.materia)}</td>${[0,1,2,3,4,5].map(j => `<td class="c">${e(m.notas ? m.notas[j] : '')}</td>`).join('')}<td class="obs">${e(m.obs)}</td></tr>`).join('')}</table>`;
@@ -5032,7 +5033,7 @@ function califHojaHTML(h) {
   return `<section class="hoja">
     <div>Folio ${linea('', 50)}</div>
     <div class="f">Ciclo Lectivo: ${linea(h.ciclo, 50)} ESTUDIANTE: ${linea(h.alumno, 300)} D.N.I.: ${linea(h.dni, 90)}</div>
-    <div class="f"><b>${h.nivel}º Año</b> ${titulo} Año: ${linea(h.nivel + 'º', 30)} Sección: ${linea(h.seccion, 30)} Matrícula Nº ${linea('', 45)} Legajo Nº ${linea(h.legajo, 45)} Lº ${linea('', 25)} Fº ${linea('', 25)}</div>
+    <div class="f"><b>${h.nivel}º Año</b> ${titulo} Año: ${linea(h.nivel + 'º', 30)} Sección: ${linea(h.seccion, 30)} Matrícula Nº ${linea('', 45)} Legajo Nº ${linea('', 45)} Lº ${linea('', 25)} Fº ${linea('', 25)}</div>
     ${tablaCuat('Materias Curriculares del presente curso', h.curriculares, 13)}
     ${tablaCuat('Materias Extracurriculares del presente curso', h.extra, 4)}
     ${tablaMeses('Materias en Intensificación', h.intensif)}
@@ -5040,7 +5041,7 @@ function califHojaHTML(h) {
     <table><colgroup><col style="width:4%"><col style="width:28%"><col style="width:6%"><col span="6" style="width:6%"><col style="width:9%"><col></colgroup>
       <tr><th rowspan="2">Nº</th><th rowspan="2">Recursado de Materias</th><th rowspan="2">AÑO</th><th colspan="4">CUATRIMESTRE</th><th colspan="2">Períodos de Intensificación</th><th rowspan="2">CALIFICACIÓN FINAL</th><th rowspan="2">OBSERVAC.</th></tr>
       <tr><th>1º</th><th>Intensif. AGO.</th><th>Intensif. 1º DIC.</th><th>2º</th><th>Dic</th><th>Feb</th></tr>
-      ${completar(h.recursado || [], 7).map((m, i) => `<tr><td class="c">${i + 1}</td><td>${e(m.materia)}</td>${[m.anio, m.c1, m.ago, m.dic1, m.c2, m.dic, m.feb, m.final].map(v => `<td class="c">${e(v)}</td>`).join('')}<td class="obs">${e(m.obs)}</td></tr>`).join('')}</table>
+      ${completar(h.recursado || [], 7).map((m, i) => `<tr><td class="c">${i + 1}</td><td>${e(m.materia)}</td>${[m.anio, m.c1, m.ago, m.dic1, m.c2, m.dic, m.feb, dos(m.final)].map(v => `<td class="c">${e(v)}</td>`).join('')}<td class="obs">${e(m.obs)}</td></tr>`).join('')}</table>
     <div class="f">OBSERVACIONES:</div><div class="raya"></div><div class="raya"></div>
   </section>`;
 }
@@ -5053,7 +5054,7 @@ function califDocumento(hojas) {
     table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
     th,td{border:1px solid #000;padding:0 3px;height:17px;overflow:hidden;line-height:1.1}
     th{font-size:8.5px}
-    .c{text-align:center}.obs{font-size:8px;white-space:nowrap}
+    .c{text-align:center}.obs{font-size:7px;line-height:1.05;overflow-wrap:break-word}
     .f{margin-top:5px}.ln{display:inline-block;border-bottom:1px dotted #000;text-align:center;font-weight:bold}
     .raya{border-bottom:1px dotted #000;height:14px}
     .barra{padding:8px;text-align:center}@media print{.barra{display:none}}
