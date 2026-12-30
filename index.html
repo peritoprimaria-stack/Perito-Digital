@@ -610,6 +610,8 @@ body.sin-registro-aud .aud-solo{display:block}
       <div class="nav-item" id="nav-subir" onclick="showSection('subir',this)"><span class="nav-icon">☁️</span> Subir Material</div>
       <div class="nav-item" id="nav-planificacion" onclick="showSection('planificacion',this)" style="display:none"><span class="nav-icon">📚</span> Mi planificación</div>
       <div class="nav-item" id="nav-planificaciones-dir" onclick="showSection('planificaciones-dir',this)" style="display:none"><span class="nav-icon">🗂️</span> Planificaciones docentes</div>
+      <div class="nav-item" id="nav-calificadores" onclick="showSection('calificadores',this)" style="display:none"><span class="nav-icon">🗒️</span> Calificadores</div>
+      <div class="nav-item" id="nav-previas" onclick="showSection('previas',this)" style="display:none"><span class="nav-icon">📌</span> Pendientes</div>
       <div class="nav-item" id="nav-constancias" onclick="showSection('constancias',this)" style="display:none"><span class="nav-icon">📜</span> Constancias</div>
       <div class="nav-section-title" id="nav-admin-section">Administración</div>
       <div class="nav-item" id="nav-resumen-curso" onclick="showSection('resumen-curso',this)"><span class="nav-icon">🏫</span> Resumen por Curso</div>
@@ -1361,6 +1363,37 @@ body.sin-registro-aud .aud-solo{display:block}
     </div>
 
     <!-- SUBIR MATERIAL -->
+    <div id="sec-calificadores" class="section">
+      <div style="background:#fff;border:1px solid #e8d5c4;border-radius:12px;padding:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="calif-curso" onchange="califAlumnosDeCurso()" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="">Curso</option></select>
+        <select id="calif-alumno" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="">Todo el curso</option></select>
+        <label style="font-size:12px">Ciclo <input id="calif-ciclo" type="number" style="width:80px"></label>
+        <button class="btn btn-sm" onclick="califGenerar()">Generar</button>
+        <button class="btn btn-sm btn-outline" onclick="califGuardar()">💾 Guardar en histórico</button>
+        <div style="width:100%;border-top:1px solid #f0e6dc;margin-top:6px;padding-top:10px;font-weight:600;font-size:13px">Histórico (usa el ciclo y el curso de arriba)</div>
+        <input id="calif-nombre" placeholder="Buscar alumno (opcional)" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px">
+        <button class="btn btn-sm btn-outline" onclick="califVerHistorico()">Ver guardados</button>
+        <div id="calif-aviso" style="width:100%;font-size:12px;color:#b45309"></div>
+      </div>
+    </div>
+    <div id="sec-previas" class="section">
+      <div style="background:#fff;border:1px solid #e8d5c4;border-radius:12px;padding:14px;margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <strong style="width:100%">Cargar una materia pendiente</strong>
+        <select id="prev-curso" onchange="previasAlumnosDeCurso()" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="">Curso actual</option></select>
+        <select id="prev-alumno" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="">Alumno</option></select>
+        <input id="prev-materia" placeholder="Materia" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px">
+        <select id="prev-anio" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="1">de 1° año</option><option value="2">de 2° año</option><option value="3">de 3° año</option><option value="4">de 4° año</option><option value="5">de 5° año</option><option value="6">de 6° año</option></select>
+        <label style="font-size:12px">Cursada en <input id="prev-origen" type="number" style="width:80px"></label>
+        <button class="btn btn-sm" onclick="previasAgregarUna()">Agregar</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <input id="prev-buscar" placeholder="Buscar alumno o materia" oninput="previasDibujar()" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px">
+        <select id="prev-estado" onchange="previasDibujar()" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="pe">Pendientes</option><option value="ap">Aprobadas</option><option value="">Todas</option></select>
+        <span id="prev-conf" style="font-size:12px;color:#777;align-self:center">Se aprueban con 4 o más.</span>
+      </div>
+      <div id="prev-aviso" style="font-size:12px;color:#b45309;margin-bottom:8px"></div>
+      <div id="prev-lista" style="background:#fff;border:1px solid #e8d5c4;border-radius:12px;padding:10px;overflow-x:auto"></div>
+    </div>
     <div id="sec-constancias" class="section">
       <div style="display:flex;gap:8px;margin-bottom:14px">
         <button id="const-modo-doc" class="btn btn-primary btn-sm" onclick="constModo('docentes')">👨‍🏫 Docentes</button>
@@ -4852,8 +4885,218 @@ function callWebApp(params) {
 }
 // ─────────────────────────────────────────────────────────────────────
 
-const SECTIONS={dashboard:'Dashboard',mural:'Mural de Novedades',calendario:'Calendario Escolar',asistencia:'Toma de Asistencia',calificaciones:'Libro de Calificaciones',archivos:'Mis Archivos en Drive',subir:'Subir Material',planificacion:'Mi planificación áulica','planificaciones-dir':'Planificaciones de docentes',constancias:'Constancias',reportes:'Reportes y Estadísticas',usuarios:'Gestión de Usuarios','mi-asistencia':'Mi Asistencia','mis-notas':'Mis Notas','resumen-curso':'Resumen por Curso','resumen-alumno':'Resumen por Alumno',alertas:'Alumnos en Riesgo',evolucion:'Evolución del Alumno',comunicados:'Comunicados',eoe:'Equipo de Orientación Escolar',trayectoria:'Trayectoria educativa',ctrlasist:'Control de asistencia tomada',banos:'Control de Baños','seguimiento-faltas':'Seguimiento de Faltas','ausencias-docentes':'Ausencias Docentes','informe-materias':'Informe de Asistencia por Materia','asist-materias':'Asistencia de Robótica y Técnicas de Estudio','legajo-control':'Control de Legajo','excepciones':'Regularidad','int-cuat':'Intensificar por cuatrimestre','dias-no-lectivos':'Días No Lectivos','mensajes':'Mensajes',biblioteca:'Biblioteca',agenda:'Agenda Directiva'};
-const SUBS={dashboard:'Resumen general del portal',mural:'Publicaciones y avisos por curso',calendario:'Cronograma de actividades',asistencia:'Registro diario de presencia','asist-materias':'Registro propio de estas dos materias','legajo-control':'Documentación de cada alumno','excepciones':'Alumnos que mantienen la regularidad por decisión de Dirección','int-cuat':'Alumnos que deben intensificar por nota o inasistencias y cómo les fue en diciembre y febrero',calificaciones:'Notas y evaluaciones por trimestre',archivos:'Material subido al Google Drive',subir:'Compartir contenido con alumnos',planificacion:'Tus planificaciones, para consultarlas cuando quieras','planificaciones-dir':'Consulta y descarga de las planificaciones áulicas',constancias:'Constancias para docentes: jornada escolar y salida educativa',reportes:'Análisis de actividad e interacción',usuarios:'Administrar accesos al sistema',comunicados:'Mensajes oficiales del colegio',eoe:'Legajos y seguimiento de situaciones',trayectoria:'Seguimiento acumulado del alumno a lo largo de los 6 años',ctrlasist:'Qué días tomó asistencia cada curso',banos:'Registro de salidas al baño por curso','seguimiento-faltas':'Citaciones y concurrencia de familias por inasistencias',biblioteca:'Préstamos y devoluciones de libros',agenda:'Registro mensual de actividades del equipo directivo'};
+// ═══ Materias pendientes ═══
+let _previas = [], _previasInst = [], _previasAlumnos = [];
+// El ciclo lectivo lo informa el servidor al ingresar (no cambia solo con la fecha)
+function _cicloLectivo() { return window._cicloServidor || 2026; }
+function previasInicializar() {
+  const c = document.getElementById('prev-curso');
+  if (c && c.options.length <= 1) {
+    ['1A','1B','2A','2B','3A','3B','4A','4B','5A','5B','6A','6B'].forEach(x => c.add(new Option(x, x)));
+  }
+  const ciclo = document.getElementById('prev-origen');
+  if (ciclo && !ciclo.value) ciclo.value = _cicloLectivo();
+  previasCargar();
+}
+function previasCargar() {
+  const caja = document.getElementById('prev-lista');
+  caja.textContent = 'Cargando…';
+  callWebApp({ accion: 'previasListar' }).then(res => {
+    if (!res || !res.ok) { caja.textContent = (res && res.error) || 'No se pudo cargar.'; return; }
+    _previas = res.previas; _previasInst = res.instancias;
+    previasDibujar();
+  }).catch(() => { caja.textContent = 'No se pudo cargar.'; });
+}
+function previasDibujar() {
+  const caja = document.getElementById('prev-lista');
+  const q = document.getElementById('prev-buscar').value.trim().toLowerCase();
+  const estado = document.getElementById('prev-estado').value;
+  previasAvisar();
+  const lista = _previas
+    .filter(p => !q || (p.alumno + ' ' + p.materia + ' ' + p.legajo).toLowerCase().includes(q))
+    .filter(p => !estado || (estado === 'ap') === !!p.aprobadaEn)
+    .sort((a, b) => String(a.alumno).localeCompare(String(b.alumno), 'es') || b.ciclo - a.ciclo);
+  if (!lista.length) { caja.textContent = 'No hay materias para mostrar.'; return; }
+  const th = t => `<th style="padding:6px;font-size:11px;text-align:left;border-bottom:2px solid #e8d5c4">${t}</th>`;
+  const td = t => `<td style="padding:5px;font-size:12px;border-bottom:1px solid #f0e6dc">${t}</td>`;
+  const tabla = (titulo, filas, columnas, campo) => !filas.length ? '' : `<h4 style="margin:10px 0 4px">${titulo}</h4><table style="border-collapse:collapse;width:100%"><thead><tr>` +
+    ['Alumno', 'Materia', 'Año', 'Cursada', 'Ciclo'].concat(columnas, ['Observaciones', 'Estado', '']).map(th).join('') +
+    '</tr></thead><tbody>' + filas.map(p => {
+      const i = _previas.indexOf(p);
+      const notas = columnas.map((n, j) => td(`<select id="prev-n-${i}-${j}"><option value="">-</option>${[1,2,3,4,5,6,7,8,9,10].map(v => `<option ${String(v) === p[campo][j] ? 'selected' : ''}>${v}</option>`).join('')}</select>`)).join('');
+      const sinNotas = p.notas.concat(p.rec).every(n => n === '');
+      let botones = `<button class="btn btn-sm" onclick="previasGuardarFila(${i})">Guardar</button>`;
+      if (sinNotas && !p.aprobadaEn) botones += ` <button class="btn btn-sm btn-outline" onclick="previasRecursarFila(${i})">${p.recursa ? 'Volver a intensificar' : 'Recursa'}</button>`;
+      if (p.carga === 'Manual' && sinNotas) botones += ` <button class="btn btn-sm btn-outline" onclick="previasBorrar(${i})">✕</button>`;
+      return '<tr>' + td(_escHtml(p.alumno)) + td(_escHtml(p.materia)) + td(_escHtml(String(p.anioMateria)) + '°') + td(_escHtml(String(p.origen))) + td(_escHtml(String(p.ciclo))) + notas +
+        td(`<input id="prev-o-${i}" value="${_escHtml(String(p.obs || ''))}" style="width:130px">`) +
+        td(p.aprobadaEn ? '✅ ' + _escHtml(String(p.aprobadaEn)) : (sinNotas ? '⏳ Pendiente' : '⏳ Continúa intensificando')) +
+        td(botones) + '</tr>';
+    }).join('') + '</tbody></table>';
+  caja.innerHTML = tabla('En intensificación', lista.filter(p => !p.recursa), _previasInst, 'notas') +
+    tabla('Recursado', lista.filter(p => p.recursa), ['1º', 'Intensif. ago', 'Intensif. 1º dic', '2º', 'Dic', 'Feb'], 'rec');
+}
+// Avisa quiénes tienen más de cuatro pendientes y cuántas faltan elegir para recursar
+function previasAvisar() {
+  const grupos = {};
+  _previas.filter(p => !p.aprobadaEn).forEach(p => {
+    const k = p.legajo + '|' + p.ciclo;
+    const g = grupos[k] = grupos[k] || { alumno: p.alumno, ciclo: p.ciclo, total: 0, rec: 0 };
+    g.total++; if (p.recursa) g.rec++;
+  });
+  document.getElementById('prev-aviso').innerHTML = Object.values(grupos).filter(g => g.total - 4 > g.rec)
+    .map(g => `⚠️ ${_escHtml(g.alumno)} (${_escHtml(String(g.ciclo))}): debe ${g.total}. Falta elegir ${g.total - 4 - g.rec} para recursar.`).join('<br>');
+}
+function previasRecursarFila(i) {
+  const p = _previas[i];
+  callWebApp({ accion: 'previasRecursar', id: p.id, marcar: !p.recursa }).then(res => {
+    if (!res || !res.ok) { showToast((res && res.error) || 'No se pudo cambiar', '❌'); return; }
+    p.recursa = !p.recursa;
+    previasDibujar();
+  }).catch(() => showToast('No se pudo confirmar. Actualizá la lista.', '❌'));
+}
+function previasGuardarFila(i) {
+  const p = _previas[i];
+  const campo = p.recursa ? 'rec' : 'notas';
+  const notas = [0,1,2,3,4,5].map(j => document.getElementById(`prev-n-${i}-${j}`).value);
+  const obs = document.getElementById('prev-o-' + i).value;
+  showToast('Guardando…', '⏳');
+  callWebApp({ accion: 'previasGuardar', datos: JSON.stringify({ id: p.id, notas, obs }) }).then(res => {
+    if (!res || !res.ok) { showToast((res && res.error) || 'No se pudo guardar', '❌'); return; }
+    p[campo] = notas; p.obs = obs; p.aprobadaEn = res.aprobadaEn;
+    showToast('Guardado', '✅');
+    previasDibujar();
+  }).catch(() => showToast('No se pudo confirmar. Actualizá la lista.', '❌'));
+}
+function previasBorrar(i) {
+  if (document.getElementById('prev-conf').dataset.id !== _previas[i].id) {
+    document.getElementById('prev-conf').dataset.id = _previas[i].id;
+    showToast('Tocá ✕ otra vez para borrar', '⚠️'); return;
+  }
+  callWebApp({ accion: 'previasEliminar', id: _previas[i].id }).then(res => {
+    if (!res || !res.ok) { showToast((res && res.error) || 'No se pudo borrar', '❌'); return; }
+    previasCargar();
+  });
+}
+function previasAlumnosDeCurso() {
+  const curso = document.getElementById('prev-curso').value;
+  const sel = document.getElementById('prev-alumno');
+  sel.length = 1; _previasAlumnos = [];
+  if (!curso) return;
+  callWebApp({ accion: 'obtenerAlumnosCurso', curso }).then(res => {
+    _previasAlumnos = (res && res.alumnos) || [];
+    _previasAlumnos.forEach((a, i) => sel.add(new Option(a.nombre, i)));
+  });
+}
+function previasAgregarUna() {
+  const a = _previasAlumnos[document.getElementById('prev-alumno').value];
+  if (!a) { showToast('Elegí curso y alumno', '⚠️'); return; }
+  const datos = { legajo: a.legajo, alumno: a.nombre, materia: document.getElementById('prev-materia').value,
+    anioMateria: document.getElementById('prev-anio').value, origen: document.getElementById('prev-origen').value };
+  callWebApp({ accion: 'previasAgregar', datos: JSON.stringify(datos) }).then(res => {
+    if (!res || !res.ok) { showToast((res && res.error) || 'No se pudo agregar', '❌'); return; }
+    document.getElementById('prev-materia').value = '';
+    showToast('Materia pendiente agregada', '✅');
+    previasCargar();
+  });
+}
+
+// ═══ Calificadores ═══
+function califInicializar() {
+  const c = document.getElementById('calif-curso');
+  if (c.options.length <= 1) ['1A','1B','2A','2B','3A','3B','4A','4B','5A','5B','6A','6B'].forEach(x => c.add(new Option(x, x)));
+  const ciclo = document.getElementById('calif-ciclo');
+  if (!ciclo.value) ciclo.value = _cicloLectivo();
+}
+function califAlumnosDeCurso() {
+  const curso = document.getElementById('calif-curso').value;
+  const sel = document.getElementById('calif-alumno');
+  sel.length = 1;
+  if (!curso) return;
+  callWebApp({ accion: 'obtenerAlumnosCurso', curso }).then(res => {
+    ((res && res.alumnos) || []).forEach(a => sel.add(new Option(a.nombre, a.legajo)));
+  });
+}
+function califHojaHTML(h) {
+  const e = _escHtml;
+  const linea = (v, w) => `<span class="ln" style="min-width:${w}px">${e(v)}</span>`;
+  const completar = (lista, n) => lista.concat(Array.from({ length: Math.max(0, n - lista.length) }, () => ({})));
+  const tablaCuat = (titulo, lista, n) => `<table><colgroup><col style="width:4%"><col style="width:32%"><col span="6" style="width:6%"><col style="width:9%"><col></colgroup>
+    <tr><th rowspan="2">Nº</th><th rowspan="2">${titulo}</th><th colspan="4">CUATRIMESTRE</th><th colspan="2">Períodos de Intensificación</th><th rowspan="2">CALIFICACIÓN FINAL</th><th rowspan="2">OBSERVACIONES</th></tr>
+    <tr><th>1º</th><th>Intensif. AGO.</th><th>Intensif. 1º DIC.</th><th>2º</th><th>Dic</th><th>Feb</th></tr>
+    ${completar(lista, n).map((m, i) => `<tr><td class="c">${i + 1}</td><td>${e(m.materia)}</td>${[m.c1, m.ago, m.dic1, m.c2, m.dic, m.feb, m.final].map(v => `<td class="c">${e(v)}</td>`).join('')}<td class="obs">${e(m.obs)}</td></tr>`).join('')}</table>`;
+  const tablaMeses = (titulo, lista) => `<table><colgroup><col style="width:4%"><col style="width:32%"><col span="6" style="width:7%"><col></colgroup>
+    <tr><th>Nº</th><th>${titulo}</th><th>Marzo</th><th>Julio</th><th>Agosto</th><th>Dic. 1º</th><th>Dic 2º</th><th>Febrero</th><th>OBSERVACIONES</th></tr>
+    ${completar(lista, 4).map((m, i) => `<tr><td class="c">${i + 1}</td><td>${e(m.materia)}</td>${[0,1,2,3,4,5].map(j => `<td class="c">${e(m.notas ? m.notas[j] : '')}</td>`).join('')}<td class="obs">${e(m.obs)}</td></tr>`).join('')}</table>`;
+  const titulo = h.nivel <= 3 ? '<small>Esc. Secundaria (<i>Ciclo Básico</i>)</small>' : 'Economía y Adm.';
+  return `<section class="hoja">
+    <div>Folio ${linea('', 50)}</div>
+    <div class="f">Ciclo Lectivo: ${linea(h.ciclo, 50)} ESTUDIANTE: ${linea(h.alumno, 300)} D.N.I.: ${linea(h.dni, 90)}</div>
+    <div class="f"><b>${h.nivel}º Año</b> ${titulo} Año: ${linea(h.nivel + 'º', 30)} Sección: ${linea(h.seccion, 30)} Matrícula Nº ${linea('', 45)} Legajo Nº ${linea(h.legajo, 45)} Lº ${linea('', 25)} Fº ${linea('', 25)}</div>
+    ${tablaCuat('Materias Curriculares del presente curso', h.curriculares, 13)}
+    ${tablaCuat('Materias Extracurriculares del presente curso', h.extra, 4)}
+    ${tablaMeses('Materias en Intensificación', h.intensif)}
+    ${tablaMeses('Intensificación de Equivalencias', [])}
+    <table><colgroup><col style="width:4%"><col style="width:28%"><col style="width:6%"><col span="6" style="width:6%"><col style="width:9%"><col></colgroup>
+      <tr><th rowspan="2">Nº</th><th rowspan="2">Recursado de Materias</th><th rowspan="2">AÑO</th><th colspan="4">CUATRIMESTRE</th><th colspan="2">Períodos de Intensificación</th><th rowspan="2">CALIFICACIÓN FINAL</th><th rowspan="2">OBSERVAC.</th></tr>
+      <tr><th>1º</th><th>Intensif. AGO.</th><th>Intensif. 1º DIC.</th><th>2º</th><th>Dic</th><th>Feb</th></tr>
+      ${completar(h.recursado || [], 7).map((m, i) => `<tr><td class="c">${i + 1}</td><td>${e(m.materia)}</td>${[m.anio, m.c1, m.ago, m.dic1, m.c2, m.dic, m.feb, m.final].map(v => `<td class="c">${e(v)}</td>`).join('')}<td class="obs">${e(m.obs)}</td></tr>`).join('')}</table>
+    <div class="f">OBSERVACIONES:</div><div class="raya"></div><div class="raya"></div>
+  </section>`;
+}
+function califDocumento(hojas) {
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Calificadores</title><style>
+    @page{size:A4 portrait;margin:8mm}
+    body{font-family:Arial,sans-serif;font-size:10px;color:#000;margin:0;background:#fff}
+    .hoja{width:194mm;margin:0 auto;page-break-after:always;break-after:page}
+    .hoja:last-of-type{page-break-after:auto;break-after:auto}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
+    th,td{border:1px solid #000;padding:0 3px;height:17px;overflow:hidden;line-height:1.1}
+    th{font-size:8.5px}
+    .c{text-align:center}.obs{font-size:8px;white-space:nowrap}
+    .f{margin-top:5px}.ln{display:inline-block;border-bottom:1px dotted #000;text-align:center;font-weight:bold}
+    .raya{border-bottom:1px dotted #000;height:14px}
+    .barra{padding:8px;text-align:center}@media print{.barra{display:none}}
+  </style></head><body><div class="barra"><button onclick="window.print()">Imprimir o guardar como PDF</button></div>${hojas.map(califHojaHTML).join('')}</body></html>`;
+}
+function _califAbrir(pedido) {
+  const ventana = window.open('', '_blank');   // se abre antes de pedir los datos para que no la bloquee el navegador
+  if (!ventana) { showToast('Permití las ventanas emergentes', '⚠️'); return; }
+  ventana.document.write('Armando los calificadores…');
+  const aviso = document.getElementById('calif-aviso');
+  aviso.textContent = '';
+  callWebApp(pedido).then(res => {
+    if (!res || !res.ok) { ventana.close(); showToast((res && res.error) || 'No se pudo generar', '❌'); return; }
+    ventana.document.open(); ventana.document.write(califDocumento(res.hojas)); ventana.document.close();
+    if (res.sinCoincidencia.length) aviso.textContent = 'Revisá: estas materias no coinciden con la hoja y salieron como extracurriculares: ' + res.sinCoincidencia.join(', ');
+  }).catch(() => { ventana.close(); showToast('No se pudo generar', '❌'); });
+}
+function _califDatos(accion) {
+  return { accion, curso: document.getElementById('calif-curso').value, ciclo: document.getElementById('calif-ciclo').value,
+    legajo: document.getElementById('calif-alumno').value };
+}
+function califGenerar() {
+  if (!document.getElementById('calif-curso').value) { showToast('Elegí un curso', '⚠️'); return; }
+  _califAbrir(_califDatos('calificadorDatos'));
+}
+function califGuardar() {
+  if (!document.getElementById('calif-curso').value) { showToast('Elegí un curso', '⚠️'); return; }
+  const aviso = document.getElementById('calif-aviso');
+  aviso.textContent = 'Guardando…';
+  callWebApp(_califDatos('calificadorGuardar')).then(res => {
+    aviso.textContent = (res && res.ok)
+      ? `Guardados en el histórico: ${res.guardados}.` + (res.sinNotas ? ` Sin notas (no se guardaron): ${res.sinNotas}.` : '')
+      : ((res && res.error) || 'No se pudo guardar.');
+  }).catch(() => { aviso.textContent = 'No se pudo confirmar. Revisá con “Ver guardados”.'; });
+}
+function califVerHistorico() {
+  const p = _califDatos('calificadorHistorico');
+  p.nombre = document.getElementById('calif-nombre').value;
+  _califAbrir(p);
+}
+
+const SECTIONS={calificadores:'Calificadores',previas:'Materias Pendientes',dashboard:'Dashboard',mural:'Mural de Novedades',calendario:'Calendario Escolar',asistencia:'Toma de Asistencia',calificaciones:'Libro de Calificaciones',archivos:'Mis Archivos en Drive',subir:'Subir Material',planificacion:'Mi planificación áulica','planificaciones-dir':'Planificaciones de docentes',constancias:'Constancias',reportes:'Reportes y Estadísticas',usuarios:'Gestión de Usuarios','mi-asistencia':'Mi Asistencia','mis-notas':'Mis Notas','resumen-curso':'Resumen por Curso','resumen-alumno':'Resumen por Alumno',alertas:'Alumnos en Riesgo',evolucion:'Evolución del Alumno',comunicados:'Comunicados',eoe:'Equipo de Orientación Escolar',trayectoria:'Trayectoria educativa',ctrlasist:'Control de asistencia tomada',banos:'Control de Baños','seguimiento-faltas':'Seguimiento de Faltas','ausencias-docentes':'Ausencias Docentes','informe-materias':'Informe de Asistencia por Materia','asist-materias':'Asistencia de Robótica y Técnicas de Estudio','legajo-control':'Control de Legajo','excepciones':'Regularidad','int-cuat':'Intensificar por cuatrimestre','dias-no-lectivos':'Días No Lectivos','mensajes':'Mensajes',biblioteca:'Biblioteca',agenda:'Agenda Directiva'};
+const SUBS={calificadores:'Hoja de calificador por alumno',previas:'Intensificación de materias de años anteriores',dashboard:'Resumen general del portal',mural:'Publicaciones y avisos por curso',calendario:'Cronograma de actividades',asistencia:'Registro diario de presencia','asist-materias':'Registro propio de estas dos materias','legajo-control':'Documentación de cada alumno','excepciones':'Alumnos que mantienen la regularidad por decisión de Dirección','int-cuat':'Alumnos que deben intensificar por nota o inasistencias y cómo les fue en diciembre y febrero',calificaciones:'Notas y evaluaciones por trimestre',archivos:'Material subido al Google Drive',subir:'Compartir contenido con alumnos',planificacion:'Tus planificaciones, para consultarlas cuando quieras','planificaciones-dir':'Consulta y descarga de las planificaciones áulicas',constancias:'Constancias para docentes: jornada escolar y salida educativa',reportes:'Análisis de actividad e interacción',usuarios:'Administrar accesos al sistema',comunicados:'Mensajes oficiales del colegio',eoe:'Legajos y seguimiento de situaciones',trayectoria:'Seguimiento acumulado del alumno a lo largo de los 6 años',ctrlasist:'Qué días tomó asistencia cada curso',banos:'Registro de salidas al baño por curso','seguimiento-faltas':'Citaciones y concurrencia de familias por inasistencias',biblioteca:'Préstamos y devoluciones de libros',agenda:'Registro mensual de actividades del equipo directivo'};
 let attendanceState={};
 let currentUser = '';
 let currentRole = '';
@@ -5100,6 +5343,10 @@ function buildBottomNav(role) {
       items.push({ id: 'planificaciones-dir', icon: '🗂️', label: 'Planif. docentes' });
     if (['director','vicedirector','secretary','secretario'].includes(role))
       items.push({ id: 'constancias', icon: '📜', label: 'Constancias' });
+    if (['director','vicedirector','secretary','secretario'].includes(role))
+      items.push({ id: 'previas', icon: '📌', label: 'Pendientes' });
+    if (['director','vicedirector','secretary','secretario'].includes(role))
+      items.push({ id: 'calificadores', icon: '🗒️', label: 'Calificadores' });
     items.push({ id: 'comunicados', icon: '📢', label: 'Comunicados' });
     if (isAdmin || isPreceptor || isDocente)
       items.push({ id: 'resumen-curso', icon: '🏫', label: 'Resumen' });
@@ -5176,6 +5423,7 @@ function doLogin(name, role, usuario, res){
   currentUser    = usuario || name;
   currentRole    = role;
   currentNombre  = name;
+  window._cicloServidor = (res && res.ciclo) || 0;
   currentToken   = (res && res.token) ? res.token : '';   // solo el alumno que ingresó con su clave lo recibe
   const _bcc = document.getElementById('sidebar-cambiar-clave'); if(_bcc) _bcc.style.display = (res && res.token) ? 'block' : 'none';
   _mmCache = {};
@@ -5253,6 +5501,8 @@ function doLogin(name, role, usuario, res){
   const navGD = document.getElementById('nav-gd'); if (navGD) navGD.style.display = isAdmin ? 'flex' : 'none';
   const navPlan = document.getElementById('nav-planificacion'); if (navPlan) navPlan.style.display = isDocente ? 'flex' : 'none';
   const navPlanDir = document.getElementById('nav-planificaciones-dir'); if (navPlanDir) navPlanDir.style.display = isDirectorEstricto ? 'flex' : 'none';
+  const navCalif = document.getElementById('nav-calificadores'); if (navCalif) navCalif.style.display = isDirectorEstricto ? 'flex' : 'none';
+  const navPrev = document.getElementById('nav-previas'); if (navPrev) navPrev.style.display = isDirectorEstricto ? 'flex' : 'none';
   const navConst = document.getElementById('nav-constancias'); if (navConst) navConst.style.display = isDirectorEstricto ? 'flex' : 'none';
   periInicializar(res);   // Peri: solo para alumnos y familias
   document.getElementById('nav-usuarios').style.display  = isAdmin ? 'flex' : 'none';
@@ -5339,6 +5589,8 @@ function showSection(id,el){
   if(id === 'subir') setupSubir();
   if(id === 'planificacion') planInicializar();
   if(id === 'planificaciones-dir') planDirCargar();
+  if(id === 'calificadores') califInicializar();
+  if(id === 'previas') previasInicializar();
   if(id === 'constancias') constInicializar();
   if(id === 'eoe') cargarLegajosEOE();
   if(id === 'trayectoria') trayInicializar();
@@ -6056,7 +6308,7 @@ function cargarLegajosEOE() {
 
   const selAnioEOE = document.getElementById('eoe-filtro-anio');
   if (selAnioEOE && selAnioEOE.options.length <= 1) {
-    const anioActual = new Date().getFullYear();
+    const anioActual = _cicloLectivo();
     for (let a = anioActual; a >= anioActual - 5; a--) {
       const opt = document.createElement('option');
       opt.value = a; opt.textContent = a;
@@ -6975,15 +7227,8 @@ function buildGrades(){
       '<option value="TEA">TEA</option>' +
       '<option value="TEP">TEP</option>' +
       '<option value="TED">TED</option>';
-  } else if (esDicFeb) {
-    // DIC y FEB aceptan numérica 1-10 o TEA/TEP/TED
-    opcionesHTML = '<option value="">-</option>' +
-      [1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}">${n}</option>`).join('') +
-      '<option value="TEA">TEA</option>' +
-      '<option value="TEP">TEP</option>' +
-      '<option value="TED">TED</option>';
   } else {
-    // Cuatrimestre: numérica 1-10
+    // Cuatrimestres, intensificaciones, diciembre y febrero: numérica 1-10
     opcionesHTML = '<option value="">-</option>' +
       [1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}">${n}</option>`).join('');
   }
@@ -7105,7 +7350,7 @@ function cargarCalificacionesExistentes() {
     });
   }
 
-  callWebApp({ accion: 'obtenerCalificaciones', curso, materia, anio: new Date().getFullYear() }).then(res => {
+  callWebApp({ accion: 'obtenerCalificaciones', curso, materia, anio: _cicloLectivo() }).then(res => {
     if (!res || !res.ok || !res.calificaciones.length) return;
 
     const mapaNotas = {};
@@ -7562,7 +7807,7 @@ function pendCargar(callback) {
   const curso = sel ? sel.value : 'TODOS';
   const lista = (curso === 'TODOS') ? ['1A','1B','2A','2B','3A','3B','4A','4B','5A','5B','6A','6B'] : [curso];
   const cont = document.getElementById('pend-contenido');
-  const acum = { ok: true, anio: new Date().getFullYear(), minimo: 4, cursos: [], fallidos: [] };
+  const acum = { ok: true, anio: _cicloLectivo(), minimo: 4, cursos: [], fallidos: [] };
   let i = 0;
   const siguiente = () => {
     if (i >= lista.length) { window._pendientesData = acum; callback(acum, null); return; }
@@ -11388,7 +11633,7 @@ function cargarAlumnosDeCurso() {
   // Inicializar selector de año si está vacío
   const selAnio = document.getElementById('ra-anio');
   if (selAnio && selAnio.options.length === 0) {
-    const anioActual = new Date().getFullYear();
+    const anioActual = _cicloLectivo();
     for (let a = anioActual; a >= anioActual - 5; a--) {
       const opt = document.createElement('option');
       opt.value = a;
@@ -11417,7 +11662,7 @@ function cargarResumenAlumno() {
   if (!legajo) return;
   contenido.innerHTML = '<div style="text-align:center;padding:30px;color:rgba(0,0,0,.3)">⏳ Cargando...</div>';
 
-  const anio = document.getElementById('ra-anio')?.value || new Date().getFullYear();
+  const anio = document.getElementById('ra-anio')?.value || _cicloLectivo();
 
   Promise.all([
     callWebApp({ accion: 'obtenerAsistenciaAlumno', legajo, curso, token: currentToken }),
