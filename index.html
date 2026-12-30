@@ -5068,6 +5068,7 @@ function _califAbrir(pedido) {
   callWebApp(pedido).then(res => {
     if (!res || !res.ok) { ventana.close(); showToast((res && res.error) || 'No se pudo generar', '❌'); return; }
     ventana.document.open(); ventana.document.write(califDocumento(res.hojas)); ventana.document.close();
+    if (res.sinAsistencia) { aviso.textContent = 'ATENCIÓN: no se pudo calcular la asistencia. No uses estas calificaciones finales.'; return; }
     if (res.sinCoincidencia.length) aviso.textContent = 'Revisá: estas materias no coinciden con la hoja y salieron como extracurriculares: ' + res.sinCoincidencia.join(', ');
   }).catch(() => { ventana.close(); showToast('No se pudo generar', '❌'); });
 }
