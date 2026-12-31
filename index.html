@@ -4949,7 +4949,7 @@ function previasDibujar() {
       const notas = columnas.map((n, j) => td(`<select id="prev-n-${i}-${j}"><option value="">-</option>${[1,2,3,4,5,6,7,8,9,10].map(v => `<option ${String(v) === p[campo][j] ? 'selected' : ''}>${v}</option>`).join('')}</select>`)).join('');
       const sinNotas = p.notas.concat(p.rec).every(n => n === '');
       let botones = `<button class="btn btn-sm" onclick="previasGuardarFila(${i})">Guardar</button>`;
-      if (sinNotas && !p.aprobadaEn) botones += ` <button class="btn btn-sm btn-outline" onclick="previasRecursarFila(${i})">${p.recursa ? 'Volver a intensificar' : 'Recursa'}</button>`;
+      if (sinNotas && !p.aprobadaEn && p.carga !== 'Obligatoria') botones += ` <button class="btn btn-sm btn-outline" onclick="previasRecursarFila(${i})">${p.recursa ? 'Volver a intensificar' : 'Recursa'}</button>`;
       if (p.carga === 'Manual' && sinNotas) botones += ` <button class="btn btn-sm btn-outline" onclick="previasBorrar(${i})">✕</button>`;
       return '<tr>' + td(_escHtml(p.alumno)) + td(_escHtml(p.materia)) + td(_escHtml(String(p.anioMateria)) + '°') + td(_escHtml(String(p.origen))) + td(_escHtml(String(p.ciclo))) + notas +
         td(`<input id="prev-o-${i}" value="${_escHtml(String(p.obs || ''))}" style="width:130px">`) +
@@ -4962,7 +4962,7 @@ function previasDibujar() {
 // Avisa quiénes tienen más de cuatro pendientes y cuántas faltan elegir para recursar
 function previasAvisar() {
   const grupos = {};
-  _previas.filter(p => !p.aprobadaEn).forEach(p => {
+  _previas.filter(p => !p.aprobadaEn && p.carga !== 'Obligatoria').forEach(p => {
     const k = p.legajo + '|' + p.ciclo;
     const g = grupos[k] = grupos[k] || { alumno: p.alumno, ciclo: p.ciclo, total: 0, rec: 0 };
     g.total++; if (p.recursa) g.rec++;
@@ -7257,7 +7257,8 @@ function buildGrades(){
   } else {
     // Cuatrimestres, intensificaciones, diciembre y febrero: numérica 1-10
     opcionesHTML = '<option value="">-</option>' +
-      [1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}">${n}</option>`).join('');
+      [1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}">${n}</option>`).join('') +
+      (periodo === 'DIC' || periodo === 'FEB' ? '<option value="Ausente">Ausente</option>' : '');
   }
 
   // Columna Estado
@@ -7320,6 +7321,8 @@ function onGradeDicFebChange(i, periodo) {
          placeholder="—"
          style="width:60px;text-align:center;padding:4px;border:1.5px solid #e65100;border-radius:6px;background:#fff3e0;font-family:inherit;font-size:13px;margin-top:4px"
          onchange="onCalFinalChange(${i})"/>`;
+  } else if (val === 'Ausente') {
+    if (cell) cell.innerHTML = '<span style="color:#888;font-size:12px">—</span>';
   } else if (val === 'TEA') {
     // TEA en DIC/FEB = aprobado conceptual, Cal. Final queda como TEA
     if (cell) cell.innerHTML =
@@ -11399,7 +11402,7 @@ function cargarResumenCurso() {
           const im    = a.inasistMat[mat] || {};
           const inasistMat = im.inasist || 0;
           const pctMat     = im.pct !== undefined ? im.pct : 100;
-          const alerta     = im.alerta === true; // >= 28 inasist Y < 75%
+          const alerta     = im.alerta === true; // > 28 inasist Y < 75%
 
           const bgAlerta = alerta ? '#ffebee' : '';
           const colorAlerta = alerta ? '#c62828' : '#555';
@@ -11728,7 +11731,7 @@ function cargarResumenAlumno() {
           <th style="text-align:center;padding:8px;color:rgba(0,0,0,.5);font-size:11px;border-bottom:1px solid rgba(255,255,255,.1)">Estado</th>
         </tr></thead>
         <tbody>${materias.map(m => {
-          const ec = m.estadoFinal==='Promovido'?'#4CAF50':m.estadoFinal==='Adeuda'?'#F44336':'#FF9800';
+          const ec = m.estadoFinal==='Promovido'?'#4CAF50':/Adeuda|Pendiente|Recursa|No acreditó/.test(m.estadoFinal)?'#F44336':'#FF9800';
           return `<tr>
             <td style="padding:8px 12px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.05)">${m.materia}</td>
             ${[m.bim1,m.cuat1Txt||m.cuat1,m.bim3,m.cuat2,m.dic,m.feb].map(n=>`<td style="text-align:center;padding:6px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.05)">${n||'—'}</td>`).join('')}
@@ -12188,7 +12191,7 @@ function cargarMisNotas() {
           <th style="text-align:center;padding:8px;color:rgba(0,0,0,.5);font-size:11px;border-bottom:1px solid rgba(255,255,255,.1)">Estado</th>
         </tr></thead>
         <tbody>${res.materias.map(m => {
-          const estadoCol = m.estadoFinal==='Promovido'?'#4CAF50':m.estadoFinal==='Adeuda'?'#F44336':'#FF9800';
+          const estadoCol = m.estadoFinal==='Promovido'?'#4CAF50':/Adeuda|Pendiente|Recursa|No acreditó/.test(m.estadoFinal)?'#F44336':'#FF9800';
           const vals = [m.bim1, m.cuat1Txt || m.cuat1, m.bim3, m.cuat2, m.dic, m.feb];
           return `<tr>
             <td style="padding:8px 12px;font-size:13px;font-weight:600;border-bottom:1px solid rgba(255,255,255,.05)">${m.materia}</td>
@@ -16561,7 +16564,7 @@ function _generarHTMLRITE(nombre, curso, resNotas, resAsist, resMaterias) {
   const filasNotas = materiasValidas.length
     ? materiasValidas.map(m => {
         const vals = [m.bim1, m.cuat1Txt || m.cuat1, m.bim3, m.cuat2, m.dic, m.feb];
-        const estColor = m.estadoFinal === 'Promovido' ? '#2E7D32' : m.estadoFinal === 'Adeuda' ? '#c0392b' : '#b8860b';
+        const estColor = m.estadoFinal === 'Promovido' ? '#2E7D32' : /Adeuda|Pendiente|Recursa|No acreditó/.test(m.estadoFinal) ? '#c0392b' : '#b8860b';
         return `<tr><td style="font-weight:600;text-align:left;padding:7px 10px">${m.materia}</td>${vals.map((v,i) => `<td style="text-align:center;padding:7px 6px">${esBim[i] ? expandTEA(v) : (v||'—')}</td>`).join('')}<td style="text-align:center;color:${estColor};font-weight:700;padding:7px 10px">${m.estadoFinal||'—'}</td></tr>`;
       }).join('')
     : '<tr><td colspan="8" style="text-align:center;color:#aaa;padding:16px">Sin calificaciones cargadas aún</td></tr>';
