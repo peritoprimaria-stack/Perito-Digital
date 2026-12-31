@@ -1381,8 +1381,9 @@ body.sin-registro-aud .aud-solo{display:block}
         <strong style="width:100%">Cargar una materia pendiente</strong>
         <select id="prev-curso" onchange="previasAlumnosDeCurso()" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="">Curso actual</option></select>
         <select id="prev-alumno" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="">Alumno</option></select>
-        <input id="prev-materia" placeholder="Materia" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px">
-        <select id="prev-anio" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="1">de 1° año</option><option value="2">de 2° año</option><option value="3">de 3° año</option><option value="4">de 4° año</option><option value="5">de 5° año</option><option value="6">de 6° año</option></select>
+        <select id="prev-materia" onchange="previasOtraMateria()" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="">Materia</option></select>
+        <input id="prev-otra" placeholder="Escribí la materia" hidden style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px">
+        <select id="prev-anio" onchange="previasMaterias()" style="padding:8px 12px;border:1px solid #e8d5c4;border-radius:9px;font-family:inherit;font-size:13px"><option value="1">de 1° año</option><option value="2">de 2° año</option><option value="3">de 3° año</option><option value="4">de 4° año</option><option value="5">de 5° año</option><option value="6">de 6° año</option></select>
         <label style="font-size:12px">Cursada en <input id="prev-origen" type="number" style="width:80px"></label>
         <button class="btn btn-sm" onclick="previasAgregarUna()">Agregar</button>
       </div>
@@ -4889,7 +4890,29 @@ function callWebApp(params) {
 let _previas = [], _previasInst = [], _previasAlumnos = [];
 // El ciclo lectivo lo informa el servidor al ingresar (no cambia solo con la fecha)
 function _cicloLectivo() { return window._cicloServidor || 2026; }
+const PREV_BASICO_SUP = ['Biología','Construcción de la Ciudadanía','Educación Artística','Educación Física','Físico-Química','Geografía','Historia','Inglés','Matemática','Prácticas del Lenguaje'];
+const PREV_MATERIAS = {
+  1: ['Ciencias Naturales','Ciencias Sociales','Educación Artística','Educación Física','Inglés','Matemática','Prácticas del Lenguaje','Construcción de la Ciudadanía'],
+  2: PREV_BASICO_SUP,
+  3: PREV_BASICO_SUP,
+  4: ['Literatura','Matemática-Ciclo Superior','Educación Física','Inglés','Nuevas Tec. de la Inform. y la Conectividad','Salud y Adolescencia','Introducción a la Física','Biología','Historia','Geografía','Sistemas de Información Contable','Teoría de las Organizaciones'],
+  5: ['Literatura','Matemática-Ciclo Superior','Educación Física','Inglés','Política y Ciudadanía','Introducción a la Química','Historia','Geografía','Elementos de Micro y Macro Economía','Derecho','Sistemas de Información Contable','Gestión Organizacional'],
+  6: ['Literatura','Matemática-Ciclo Superior','Educación Física','Inglés','Trabajo y Ciudadanía','Filosofía','Arte','Economía Política','Proyectos Organizacionales']
+};
+function previasMaterias() {
+  const sel = document.getElementById('prev-materia');
+  sel.length = 1;
+  (PREV_MATERIAS[document.getElementById('prev-anio').value] || []).concat(['Robótica', 'Técnicas de Estudio']).forEach(m => sel.add(new Option(m, m)));
+  sel.add(new Option('Otra materia…', '__otra'));
+  previasOtraMateria();
+}
+function previasOtraMateria() {
+  const otra = document.getElementById('prev-otra');
+  otra.hidden = document.getElementById('prev-materia').value !== '__otra';
+  if (otra.hidden) otra.value = '';
+}
 function previasInicializar() {
+  previasMaterias();
   const c = document.getElementById('prev-curso');
   if (c && c.options.length <= 1) {
     ['1A','1B','2A','2B','3A','3B','4A','4B','5A','5B','6A','6B'].forEach(x => c.add(new Option(x, x)));
@@ -4991,11 +5014,12 @@ function previasAlumnosDeCurso() {
 function previasAgregarUna() {
   const a = _previasAlumnos[document.getElementById('prev-alumno').value];
   if (!a) { showToast('Elegí curso y alumno', '⚠️'); return; }
-  const datos = { legajo: a.legajo, alumno: a.nombre, materia: document.getElementById('prev-materia').value,
+  const datos = { legajo: a.legajo, alumno: a.nombre, materia: document.getElementById('prev-materia').value === '__otra' ? document.getElementById('prev-otra').value.trim() : document.getElementById('prev-materia').value,
     anioMateria: document.getElementById('prev-anio').value, origen: document.getElementById('prev-origen').value };
   callWebApp({ accion: 'previasAgregar', datos: JSON.stringify(datos) }).then(res => {
     if (!res || !res.ok) { showToast((res && res.error) || 'No se pudo agregar', '❌'); return; }
     document.getElementById('prev-materia').value = '';
+    previasOtraMateria();
     showToast('Materia pendiente agregada', '✅');
     previasCargar();
   });
@@ -5071,6 +5095,7 @@ function _califAbrir(pedido) {
     ventana.document.open(); ventana.document.write(califDocumento(res.hojas)); ventana.document.close();
     if (res.sinAsistencia) { aviso.textContent = 'ATENCIÓN: no se pudo calcular la asistencia. No uses estas calificaciones finales.'; return; }
     if (res.sinCoincidencia.length) aviso.textContent = 'Revisá: estas materias no coinciden con la hoja y salieron como extracurriculares: ' + res.sinCoincidencia.join(', ');
+    if (res.duplicadas && res.duplicadas.length) aviso.textContent += ' Hay notas distintas para una misma materia: ' + res.duplicadas.join(', ') + '.';
   }).catch(() => { ventana.close(); showToast('No se pudo generar', '❌'); });
 }
 function _califDatos(accion) {
