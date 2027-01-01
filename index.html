@@ -1265,6 +1265,7 @@ body.sin-registro-aud .aud-solo{display:block}
     </div>
 
     <!-- CALIFICACIONES -->
+    <style>#sec-calificaciones.solo-lectura [id^="grade-"], #sec-calificaciones.solo-lectura [id^="cal-final-"] { pointer-events:none; opacity:.75; }</style>
     <div id="sec-calificaciones" class="section">
       <div class="panel">
         <div class="panel-header">
@@ -1280,7 +1281,7 @@ body.sin-registro-aud .aud-solo{display:block}
               <option value="DIC">Diciembre</option>
               <option value="FEB">Febrero</option>
             </select>
-            <button class="btn btn-success btn-sm" onclick="guardarCalificaciones()">💾 Guardar Notas</button>
+            <button id="cal-btn-guardar" class="btn btn-success btn-sm" onclick="guardarCalificaciones()">💾 Guardar Notas</button>
           </div>
         </div>
         <div class="panel-body">
@@ -11057,6 +11058,11 @@ function actualizarContadorAlumnos() {
 }
 
 function setupCalificaciones() {
+  // Preceptores y EOE solo consultan: sin botón de guardar y con las notas bloqueadas
+  const soloLectura = ['preceptor','eoe'].includes(String(currentRole).toLowerCase());
+  const btnGuardar = document.getElementById('cal-btn-guardar');
+  if (btnGuardar) btnGuardar.style.display = soloLectura ? 'none' : '';
+  document.getElementById('sec-calificaciones').classList.toggle('solo-lectura', soloLectura);
   const isAdmin = ['director','vicedirector','secretary','secretario','legal'].includes(currentRole);
   const cursoSel = document.getElementById('cal-curso');
   const materiaSel = document.getElementById('cal-materia');
