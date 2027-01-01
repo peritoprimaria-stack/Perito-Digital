@@ -1842,7 +1842,7 @@ body.sin-registro-aud .aud-solo{display:block}
           <!-- Lista de alumnos para marcar tardanza -->
           <div id="tm-alumnos-lista" style="margin-bottom:14px"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-primary btn-sm" onclick="tmGuardarTardanzas()">💾 Guardar tardanzas</button>
+            <button id="tm-btn-guardar" class="btn btn-primary btn-sm" onclick="tmGuardarTardanzas()">💾 Guardar tardanzas</button>
             <button class="btn btn-sm" style="background:#e8f5e9;color:#1a9e5c;border:1px solid #c8e6d4" onclick="tmVerHistorial()">📋 Ver historial</button>
             <button class="btn btn-sm" style="background:#fff3e0;color:#e65100;border:1px solid #ffcc80" onclick="tmExportarHistorial()">📄 Exportar</button>
           </div>
@@ -11129,6 +11129,9 @@ function cargarMateriasCurso(curso, selectId) {
 }
 
 function setupAsistencia() {
+  // Las llegadas tarde las marcan solo preceptores y equipo directivo
+  const btnTard = document.getElementById('tm-btn-guardar');
+  if (btnTard) btnTard.style.display = ['docente','teacher','profesor','eoe'].includes(String(currentRole).toLowerCase()) ? 'none' : '';
   const isAdmin     = ['director','vicedirector','secretary','secretario','legal'].includes(currentRole);
   const isPreceptor = currentRole === 'preceptor';
   const puedeEditar = isAdmin || isPreceptor;
